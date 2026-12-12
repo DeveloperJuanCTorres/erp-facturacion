@@ -43,18 +43,47 @@
 							<span class="display_currency" data-currency_symbol="true">{{ $variation->sell_price_inc_tax }}</span>
 						</td>
 					@endcan
+
 					@if(!empty($allowed_group_prices))
+						<td class="td-full-width">
+							@foreach($allowed_group_prices as $key => $value)
+								<strong>{{ $value }}</strong> -
+
+								@if(!empty($group_price_details[$variation->id][$key]))
+
+									@if($group_price_details[$variation->id][$key]['price_type'] == 'percentage')
+
+										{{ $group_price_details[$variation->id][$key]['price'] }}%
+
+									@else
+
+										<span class="display_currency" data-currency_symbol="true">
+											{{ $group_price_details[$variation->id][$key]['price'] }}
+										</span>
+
+									@endif
+
+								@else
+									0
+								@endif
+
+								<br>
+							@endforeach
+						</td>
+					@endif
+
+					<!-- if(!empty(allowed_group_prices))
 			        	<td class="td-full-width">
-			        		@foreach($allowed_group_prices as $key => $value)
-			        			<strong>{{$value}}</strong> - @if(!empty($group_price_details[$variation->id][$key]))
-			        				<span class="display_currency" data-currency_symbol="true">{{ $group_price_details[$variation->id][$key] }}</span>
-			        			@else
+			        		foreach(allowed_group_prices as key => value)
+			        			<strong>{{value}}</strong> - if(!empty(group_price_details[variation->id][key]))
+			        				<span class="display_currency" data-currency_symbol="true">{{ group_price_details[variation->id][key] }}</span>
+			        			else
 			        				0
-			        			@endif
+			        			endif
 			        			<br>
-			        		@endforeach
+			        		endforeach
 			        	</td>
-			        @endif
+			        endif -->
 			        <td>
 			        	@foreach($variation->media as $media)
 			        		{!! $media->thumbnail([60, 60], 'img-thumbnail') !!}
