@@ -71,19 +71,6 @@
 							@endforeach
 						</td>
 					@endif
-
-					<!-- if(!empty(allowed_group_prices))
-			        	<td class="td-full-width">
-			        		foreach(allowed_group_prices as key => value)
-			        			<strong>{{value}}</strong> - if(!empty(group_price_details[variation->id][key]))
-			        				<span class="display_currency" data-currency_symbol="true">{{ group_price_details[variation->id][key] }}</span>
-			        			else
-			        				0
-			        			endif
-			        			<br>
-			        		endforeach
-			        	</td>
-			        endif -->
 			        <td>
 			        	@foreach($variation->media as $media)
 			        		{!! $media->thumbnail([60, 60], 'img-thumbnail') !!}
