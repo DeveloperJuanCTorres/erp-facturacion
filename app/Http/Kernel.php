@@ -70,5 +70,8 @@ class Kernel extends HttpKernel
         'AdminSidebarMenu' => \App\Http\Middleware\AdminSidebarMenu::class,
         'superadmin' => \App\Http\Middleware\Superadmin::class,
         'CheckUserLogin' => \App\Http\Middleware\CheckUserLogin::class,
+
+        'ecommerce.auth' => \App\Http\Middleware\EcommerceAuthenticate::class,
+        'ecommerce.permission' => \App\Http\Middleware\EcommercePermission::class,
     ];
 }
