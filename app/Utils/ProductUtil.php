@@ -1486,41 +1486,119 @@ class ProductUtil extends Util
      * bool $is_spg
      * @return obj discount
      */
+    // public function getProductDiscount($product, $business_id, $location_id, $is_cg = false, $price_group = null, $variation_id = null)
+    // {
+    //     $now = \Carbon::now()->toDateTimeString();
+
+    //     //Search if both category and brand matches
+    //     $query = Discount::where('business_id', $business_id)
+    //                 ->where('location_id', $location_id)
+    //                 ->where('is_active', 1)
+    //                 ->where('starts_at', '<=', $now)
+    //                 ->where('ends_at', '>=', $now)
+    //                 ->where(function ($q) use ($product, $variation_id) {
+    //                     $q->where(function ($sub_q) use ($product) {
+    //                         if (! empty($product->brand_id)) {
+    //                             $sub_q->where('brand_id', $product->brand_id);
+    //                         }
+    //                         if (! empty($product->category_id)) {
+    //                             $sub_q->where('category_id', $product->category_id);
+    //                         }
+    //                     })
+    //                         ->orWhere(function ($sub_q) use ($product) {
+    //                             $sub_q->whereRaw('(brand_id="'.$product->brand_id.'" AND category_id IS NULL)')
+    //                             ->orWhereRaw('(category_id="'.$product->category_id.'" AND brand_id IS NULL)');
+    //                         });
+
+    //                     if (! empty($variation_id)) {
+    //                         $q->orWhereHas('variations', function ($sub_q) use ($variation_id) {
+    //                             $sub_q->where('variation_id', $variation_id);
+    //                         });
+    //                     }
+    //                 })
+    //                 ->orderBy('priority', 'desc')
+    //                 ->latest();
+    //     if ($is_cg) {
+    //         $query->where('applicable_in_cg', 1);
+    //     }
+    //     if (! is_null($price_group)) {
+    //         $query->where(function ($q) use ($price_group) {
+    //             $q->whereNull('spg')
+    //                 ->orWhere('spg', (string) $price_group);
+    //         });
+    //     } else {
+    //         $query->whereNull('spg');
+    //     }
+
+    //     $discount = $query->first();
+
+    //     if (! empty($discount)) {
+    //         $discount->formated_starts_at = $this->format_date($discount->starts_at->toDateTimeString(), true);
+    //         $discount->formated_ends_at = $this->format_date($discount->ends_at->toDateTimeString(), true);
+    //     }
+
+    //     return $discount;
+    // }
+
+    
     public function getProductDiscount($product, $business_id, $location_id, $is_cg = false, $price_group = null, $variation_id = null)
     {
         $now = \Carbon::now()->toDateTimeString();
 
-        //Search if both category and brand matches
         $query = Discount::where('business_id', $business_id)
-                    ->where('location_id', $location_id)
-                    ->where('is_active', 1)
-                    ->where('starts_at', '<=', $now)
-                    ->where('ends_at', '>=', $now)
-                    ->where(function ($q) use ($product, $variation_id) {
-                        $q->where(function ($sub_q) use ($product) {
-                            if (! empty($product->brand_id)) {
-                                $sub_q->where('brand_id', $product->brand_id);
-                            }
-                            if (! empty($product->category_id)) {
-                                $sub_q->where('category_id', $product->category_id);
-                            }
-                        })
-                            ->orWhere(function ($sub_q) use ($product) {
-                                $sub_q->whereRaw('(brand_id="'.$product->brand_id.'" AND category_id IS NULL)')
-                                ->orWhereRaw('(category_id="'.$product->category_id.'" AND brand_id IS NULL)');
-                            });
+            ->where('location_id', $location_id)
+            ->where('is_active', 1)
+            ->where('starts_at', '<=', $now)
+            ->where('ends_at', '>=', $now)
+            ->where(function ($q) use ($product, $variation_id) {
 
-                        if (! empty($variation_id)) {
-                            $q->orWhereHas('variations', function ($sub_q) use ($variation_id) {
-                                $sub_q->where('variation_id', $variation_id);
-                            });
-                        }
-                    })
-                    ->orderBy('priority', 'desc')
-                    ->latest();
+                // 1. Descuento global para todos los productos
+                $q->where(function ($sub_q) {
+                    $sub_q->whereNull('brand_id')
+                        ->whereNull('category_id')
+                        ->whereDoesntHave('variations');
+                });
+
+                // 2. Descuento por marca y categoría
+                if (! empty($product->brand_id) && ! empty($product->category_id)) {
+                    $q->orWhere(function ($sub_q) use ($product) {
+                        $sub_q->where('brand_id', $product->brand_id)
+                            ->where('category_id', $product->category_id);
+                    });
+                }
+
+                // 3. Descuento únicamente por marca
+                if (! empty($product->brand_id)) {
+                    $q->orWhere(function ($sub_q) use ($product) {
+                        $sub_q->where('brand_id', $product->brand_id)
+                            ->whereNull('category_id');
+                    });
+                }
+
+                // 4. Descuento únicamente por categoría
+                if (! empty($product->category_id)) {
+                    $q->orWhere(function ($sub_q) use ($product) {
+                        $sub_q->where('category_id', $product->category_id)
+                            ->whereNull('brand_id');
+                    });
+                }
+
+                // 5. Descuento por producto o variación específica
+                if (! empty($variation_id)) {
+                    $q->orWhereHas('variations', function ($sub_q) use ($variation_id) {
+                        $sub_q->where('variation_id', $variation_id);
+                    });
+                }
+            })
+            ->orderBy('priority', 'desc')
+            ->latest();
+
+        // Aplicación a grupos de clientes
         if ($is_cg) {
             $query->where('applicable_in_cg', 1);
         }
+
+        // Aplicación a grupos de precios
         if (! is_null($price_group)) {
             $query->where(function ($q) use ($price_group) {
                 $q->whereNull('spg')
@@ -1533,12 +1611,20 @@ class ProductUtil extends Util
         $discount = $query->first();
 
         if (! empty($discount)) {
-            $discount->formated_starts_at = $this->format_date($discount->starts_at->toDateTimeString(), true);
-            $discount->formated_ends_at = $this->format_date($discount->ends_at->toDateTimeString(), true);
+            $discount->formated_starts_at = $this->format_date(
+                $discount->starts_at->toDateTimeString(),
+                true
+            );
+
+            $discount->formated_ends_at = $this->format_date(
+                $discount->ends_at->toDateTimeString(),
+                true
+            );
         }
 
         return $discount;
     }
+
 
     /**
      * Filters product as per the given inputs and return the details.
