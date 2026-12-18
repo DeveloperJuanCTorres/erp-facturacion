@@ -448,7 +448,37 @@ class BusinessController extends Controller
 
             $business_details['custom_labels'] = json_encode($business_details['custom_labels']);
 
-            $business_details['common_settings'] = ! empty($request->input('common_settings')) ? $request->input('common_settings') : [];
+            // $business_details['common_settings'] = ! empty($request->input('common_settings')) ? $request->input('common_settings') : [];
+            
+            // Configuraciones generales de la empresa
+            $common_settings = $request->input('common_settings', []);
+
+            // FAC TYG: Redondeo comercial de precios
+            $common_settings['enable_price_rounding'] =
+                !empty($common_settings['enable_price_rounding']) ? 1 : 0;
+
+            // Intervalos de redondeo permitidos
+            $allowed_rounding_intervals = [
+                '0.05',
+                '0.10',
+                '0.50',
+                '1.00'
+            ];
+
+            $rounding_interval = (string) (
+                $common_settings['price_rounding_interval'] ?? '0.10'
+            );
+
+            // Validar intervalo seleccionado
+            $common_settings['price_rounding_interval'] = in_array(
+                $rounding_interval,
+                $allowed_rounding_intervals,
+                true
+            ) ? $rounding_interval : '0.10';
+
+            // Guardar configuraciones
+            $business_details['common_settings'] = $common_settings;
+
 
             //Enabled modules
             $enabled_modules = $request->input('enabled_modules');

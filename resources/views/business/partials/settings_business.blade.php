@@ -138,6 +138,93 @@
                 {!! Form::select('quantity_precision', [0 =>0, 1=>1, 2=>2, 3=>3,4=>4], $business->quantity_precision, ['class' => 'form-control select2', 'required']); !!}
             </div>
         </div>
+
+
+        {{-- INICIO: Redondeo comercial FacTyG --}}
+
+        <div class="clearfix"></div>
+
+        <div class="col-sm-12">
+            <hr>
+            <h4>
+                <i class="fa fa-calculator text-primary"></i>
+                Redondeo comercial de precios
+            </h4>
+            <p class="text-muted">
+                Configura el redondeo automático del precio unitario
+                final de los productos, con o sin descuentos.
+            </p>
+        </div>
+
+        <div class="col-sm-4">
+            <div class="form-group">
+                <label>
+                    {!! Form::hidden(
+                        'common_settings[enable_price_rounding]', 0
+                    ) !!}
+
+                    {!! Form::checkbox(
+                        'common_settings[enable_price_rounding]',
+                        1,
+                        !empty($common_settings['enable_price_rounding']),
+                        ['class' => 'input-icheck',
+                        'id' => 'enable_price_rounding']
+                    ) !!}
+
+                    Habilitar redondeo automático de precios
+                </label>
+
+                <p class="help-block">
+                    Aplica únicamente a esta empresa.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-sm-4">
+            <div class="form-group">
+
+                {!! Form::label(
+                    'price_rounding_interval',
+                    'Intervalo de redondeo:'
+                ) !!}
+
+                {!! Form::select(
+                    'common_settings[price_rounding_interval]',
+                    [
+                        '0.05' => '0.05 - Cinco céntimos',
+                        '0.10' => '0.10 - Diez céntimos',
+                        '0.50' => '0.50 - Cincuenta céntimos',
+                        '1.00' => '1.00 - Un sol'
+                    ],
+                    $common_settings['price_rounding_interval'] ?? '0.10',
+                    [
+                        'class' => 'form-control select2',
+                        'id' => 'price_rounding_interval',
+                        'required'
+                    ]
+                ) !!}
+
+                <p class="help-block">
+                    Redondea al múltiplo más cercano.
+                </p>
+
+            </div>
+        </div>
+
+        <div class="col-sm-4">
+            <div class="callout callout-info">
+                <strong>Ejemplo con intervalo de 0.10:</strong>
+                <br>
+                S/ 3.15 &rarr; S/ 3.20
+                <br>
+                S/ 5.11 &rarr; S/ 5.10
+                <br>
+                S/ 9.99 &rarr; S/ 10.00
+            </div>
+        </div>
+
+        {{-- FIN: Redondeo comercial FacTyG --}}
+
     </div>
      {{-- code --}}
     <div class="row hide">
