@@ -676,6 +676,139 @@ class ProductUtil extends Util
         return $sku_prefix.str_pad($string, 4, '0', STR_PAD_LEFT);
     }
 
+    //FUNCION NUEVA
+    public function applyCommercialPriceRounding(
+        $products,
+        $business_id
+    ) {
+        $business = \App\Business::findOrFail($business_id);
+
+        $settings = $business->common_settings ?? [];
+
+        if (is_string($settings)) {
+            $settings = json_decode($settings, true) ?: [];
+        }
+
+        // Si la empresa no tiene habilitado el redondeo,
+        // conservar el funcionamiento original.
+        if (empty($settings['enable_price_rounding'])) {
+            return $products;
+        }
+
+        $interval = (float) (
+            $settings['price_rounding_interval'] ?? 0.10
+        );
+
+        if (!is_finite($interval) || $interval <= 0) {
+            return $products;
+        }
+
+        $decimal_separator = session()->get(
+            'currency.decimal_separator',
+            '.'
+        );
+
+        foreach ($products as $key => $product) {
+
+            $price_inc_tax = $this->num_uf(
+                $product['unit_price_inc_tax']
+            );
+
+            $tax_rate = 0;
+
+            if (!empty($product['tax_id'])) {
+
+                $tax = \App\TaxRate::where(
+                    'business_id',
+                    $business_id
+                )->findOrFail($product['tax_id']);
+
+                $tax_rate = (float) $tax->amount;
+            }
+
+            // Redondear precio final con impuesto.
+            $rounded_price = round(
+                round(
+                    $price_inc_tax / $interval,
+                    8
+                ),
+                0,
+                PHP_ROUND_HALF_UP
+            ) * $interval;
+
+            $rounded_price = round($rounded_price, 2);
+
+            // Calcular precio neto e impuesto.
+            $net_price = $rounded_price /
+                (1 + $tax_rate / 100);
+
+            $item_tax = $rounded_price - $net_price;
+
+            $discount_type =
+                $product['line_discount_type'] ?? null;
+
+            $discount_amount = !empty(
+                $product['line_discount_amount']
+            ) ? $this->num_uf(
+                $product['line_discount_amount']
+            ) : 0;
+
+            $price_before_discount = $net_price;
+
+            // Reconstruir el precio anterior al descuento
+            // para mantener coherencia con TransactionUtil.
+            if ($discount_amount > 0) {
+
+                if ($discount_type == 'fixed') {
+
+                    $price_before_discount =
+                        $net_price + $discount_amount;
+
+                } elseif ($discount_type == 'percentage') {
+
+                    if ($discount_amount >= 100) {
+                        if ($rounded_price != 0) {
+                            throw new \InvalidArgumentException(
+                                'Descuento incompatible con el precio.'
+                            );
+                        }
+
+                        continue;
+                    }
+
+                    $price_before_discount =
+                        $net_price /
+                        (1 - $discount_amount / 100);
+                }
+            }
+
+            // Mantener precisión interna para el IGV.
+            $products[$key]['unit_price'] = number_format(
+                $price_before_discount,
+                6,
+                $decimal_separator,
+                ''
+            );
+
+            $products[$key]['unit_price_inc_tax'] = number_format(
+                $rounded_price,
+                2,
+                $decimal_separator,
+                ''
+            );
+
+            $products[$key]['item_tax'] = number_format(
+                $item_tax,
+                6,
+                $decimal_separator,
+                ''
+            );
+        }
+
+        return $products;
+    }
+
+
     /**
      * Gives list of trending products
      *
@@ -1624,6 +1757,51 @@ class ProductUtil extends Util
 
         return $discount;
     }
+
+
+    /**
+     * Redondeo comercial del precio unitario final.
+     * Configuración independiente por empresa.
+     */
+    public function roundCommercialPrice($price, $common_settings = [])
+    {
+        if (is_string($common_settings)) {
+            $common_settings = json_decode(
+                $common_settings, true
+            ) ?: [];
+        }
+
+        if (empty($common_settings['enable_price_rounding'])) {
+            return $price;
+        }
+
+        $interval = (string) (
+            $common_settings['price_rounding_interval'] ?? '0.10'
+        );
+
+        $allowed_intervals = [
+            '0.05',
+            '0.10',
+            '0.50',
+            '1.00'
+        ];
+
+        if (!in_array($interval, $allowed_intervals, true)) {
+            return $price;
+        }
+
+        $interval = (float) $interval;
+
+        return round(
+            round(
+                (float) $price / $interval,
+                0,
+                PHP_ROUND_HALF_UP
+            ) * $interval,
+            2
+        );
+    }
+
 
 
     /**

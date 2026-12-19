@@ -1,8 +1,21 @@
 @php
-	$common_settings = session()->get('business.common_settings');
-	$multiplier = 1;
+    $common_settings = session()->get('business.common_settings', []);
 
-	$action = !empty($action) ? $action : '';
+    if (is_string($common_settings)) {
+        $common_settings = json_decode($common_settings, true) ?: [];
+    }
+
+    $multiplier = 1;
+
+    $action = !empty($action) ? $action : '';
+
+    // FacTyG - Redondeo comercial
+    $enable_price_rounding = !empty(
+        $common_settings['enable_price_rounding']
+    );
+
+    $price_rounding_interval =
+        $common_settings['price_rounding_interval'] ?? '0.10';
 @endphp
 
 @foreach($sub_units as $key => $value)
@@ -13,7 +26,14 @@
 	@endif
 @endforeach
 
-<tr class="product_row" data-row_index="{{$row_count}}" @if(!empty($so_line)) data-so_id="{{$so_line->transaction_id}}" @endif>
+<tr class="product_row"
+    data-row_index="{{$row_count}}"
+    data-enable-price-rounding="{{ $enable_price_rounding && $action !== 'edit' && empty($so_line) ? 1 : 0 }}"
+    data-price-rounding-interval="{{ $price_rounding_interval }}"
+    @if(!empty($so_line))
+        data-so_id="{{$so_line->transaction_id}}"
+    @endif>
+	
 	<td>
 		@if(!empty($so_line))
 			<input type="hidden" 

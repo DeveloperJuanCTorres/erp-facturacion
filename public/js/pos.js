@@ -1664,32 +1664,141 @@ function pos_product_row(variation_id = null, purchase_line_id = null, weighing_
     }
 }
 
-//Update values for each row
-function pos_each_row(row_obj) {
-    var unit_price = __read_number(row_obj.find('input.pos_unit_price'));
 
-    var discounted_unit_price = calculate_discounted_unit_price(row_obj);
-    var tax_rate = row_obj
-        .find('select.tax_id')
-        .find(':selected')
-        .data('rate');
+// FacTyG - Redondeo comercial de precios
+function factyg_round_commercial_price(price, row_obj) {
 
-    var unit_price_inc_tax =
-        discounted_unit_price + __calculate_amount('percentage', tax_rate, discounted_unit_price);
-    __write_number(row_obj.find('input.pos_unit_price_inc_tax'), unit_price_inc_tax);
+    var enabled = Number(
+        row_obj.attr('data-enable-price-rounding')
+    ) === 1;
 
-    var discount = __read_number(row_obj.find('input.row_discount_amount'));
-
-    if (discount > 0) {
-        var qty = __read_number(row_obj.find('input.pos_quantity'));
-        var line_total = qty * unit_price_inc_tax;
-        __write_number(row_obj.find('input.pos_line_total'), line_total);
+    if (!enabled) {
+        return price;
     }
 
-    //var unit_price_inc_tax = __read_number(row_obj.find('input.pos_unit_price_inc_tax'));
+    var interval = parseFloat(
+        row_obj.attr('data-price-rounding-interval')
+    );
 
-    __write_number(row_obj.find('input.item_tax'), unit_price_inc_tax - discounted_unit_price);
+    if ([0.05, 0.10, 0.50, 1.00].indexOf(interval) === -1) {
+        return price;
+    }
+
+    price = Number(price);
+
+    if (!isFinite(price) || price < 0) {
+        return price;
+    }
+
+    var rounded_price =
+        Math.round((price / interval) + 1e-9) * interval;
+
+    return Number(rounded_price.toFixed(2));
 }
+
+
+//Update values for each row
+// function pos_each_row(row_obj) {
+//     var unit_price = __read_number(row_obj.find('input.pos_unit_price'));
+
+//     var discounted_unit_price = calculate_discounted_unit_price(row_obj);
+//     var tax_rate = row_obj
+//         .find('select.tax_id')
+//         .find(':selected')
+//         .data('rate');
+
+//     var unit_price_inc_tax =
+//         discounted_unit_price + __calculate_amount('percentage', tax_rate, discounted_unit_price);
+//     __write_number(row_obj.find('input.pos_unit_price_inc_tax'), unit_price_inc_tax);
+
+//     var discount = __read_number(row_obj.find('input.row_discount_amount'));
+
+//     if (discount > 0) {
+//         var qty = __read_number(row_obj.find('input.pos_quantity'));
+//         var line_total = qty * unit_price_inc_tax;
+//         __write_number(row_obj.find('input.pos_line_total'), line_total);
+//     }
+
+//     //var unit_price_inc_tax = __read_number(row_obj.find('input.pos_unit_price_inc_tax'));
+
+//     __write_number(row_obj.find('input.item_tax'), unit_price_inc_tax - discounted_unit_price);
+// }
+
+
+function pos_each_row(row_obj) {
+
+    var discounted_unit_price =
+        calculate_discounted_unit_price(row_obj);
+
+    var tax_rate = Number(
+        row_obj.find('select.tax_id')
+            .find(':selected')
+            .data('rate')
+    ) || 0;
+
+    var unit_price_inc_tax =
+        discounted_unit_price +
+        __calculate_amount(
+            'percentage',
+            tax_rate,
+            discounted_unit_price
+        );
+
+    // FAC TYG: Redondeo comercial
+    var rounding_enabled = Number(
+        row_obj.attr('data-enable-price-rounding')
+    ) === 1;
+
+    if (rounding_enabled) {
+
+        unit_price_inc_tax =
+            factyg_round_commercial_price(
+                unit_price_inc_tax,
+                row_obj
+            );
+
+        // Recalcular precio sin impuesto
+        discounted_unit_price =
+            unit_price_inc_tax / (1 + tax_rate / 100);
+    }
+
+    __write_number(
+        row_obj.find('input.pos_unit_price_inc_tax'),
+        unit_price_inc_tax
+    );
+
+    var discount = __read_number(
+        row_obj.find('input.row_discount_amount')
+    );
+
+    if (discount > 0 || rounding_enabled) {
+
+        var qty = __read_number(
+            row_obj.find('input.pos_quantity')
+        );
+
+        var line_total = qty * unit_price_inc_tax;
+
+        __write_number(
+            row_obj.find('input.pos_line_total'),
+            line_total,
+            false,
+            2
+        );
+
+        row_obj.find('span.pos_line_total_text').text(
+            __currency_trans_from_en(line_total, true)
+        );
+    }
+
+    __write_number(
+        row_obj.find('input.item_tax'),
+        unit_price_inc_tax - discounted_unit_price,
+        false,
+        4
+    );
+}
+
 
 function pos_total_row() {
     var total_quantity = 0;

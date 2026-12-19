@@ -322,6 +322,20 @@ class SellPosController extends Controller
         try {
             $input = $request->except('_token');
 
+            // FAC TYG: Redondeo comercial de precios.
+            if (!empty($input['products'])) {
+
+                $rounding_business_id = $request
+                    ->session()
+                    ->get('user.business_id');
+
+                $input['products'] =
+                    $this->productUtil->applyCommercialPriceRounding(
+                        $input['products'],
+                        $rounding_business_id
+                    );
+            }
+
             $input['is_quotation'] = 0;
             //status is send as quotation from Add sales screen.
             if ($input['status'] == 'quotation') {
